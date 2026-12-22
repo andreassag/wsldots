@@ -19,7 +19,6 @@ ripgrep
 neovim
 pinentry-curses
 git-lfs
-wslu
 fd-find
 bat
 jq

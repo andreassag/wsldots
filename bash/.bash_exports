@@ -1,15 +1,17 @@
 # shellcheck shell=bash
 # Export environment variables and WSL-specific settings
-if locale -a 2>/dev/null | grep -Eqi '^en_US\.utf-?8$'; then
+_available_locales="$(LC_ALL=C locale -a 2>/dev/null)"
+if grep -Eqi '^en_US\.utf-?8$' <<<"$_available_locales"; then
     export LANG="en_US.UTF-8"
     export LC_ALL="en_US.UTF-8"
-elif locale -a 2>/dev/null | grep -Eqi '^c\.utf-?8$'; then
+elif grep -Eqi '^c\.utf-?8$' <<<"$_available_locales"; then
     export LANG="C.UTF-8"
     export LC_ALL="C.UTF-8"
 else
     export LANG="C"
     unset LC_ALL
 fi
+unset _available_locales
 
 
 export RIPGREP_CONFIG_PATH="$HOME/.config/ripgrep/.ripgreprc"

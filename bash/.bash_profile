@@ -4,3 +4,4 @@ if [[ -f "$HOME/.profile" ]]; then
 elif [[ -f "$HOME/.bashrc" ]]; then
     source "$HOME/.bashrc"
 fi
+. "$HOME/.cargo/env"

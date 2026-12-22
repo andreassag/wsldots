@@ -43,6 +43,20 @@ The installer now:
 - `wsl.conf`
 - `.wslconfig.example`
 - `scripts/packages.txt`
+- `scripts/cleanup.sh` (symlinked to `~/cleanup.sh`)
+
+## WSL Cleanup
+
+A cleanup script is linked to `~/cleanup.sh` (`scripts/cleanup.sh`). It safely clears temporary files, trash, dev tool caches, old editor server builds (keeping the latest/active version), stale heavy caches (unused >30 days by `atime`, or >90 days by `mtime` on `noatime` filesystems), and APT/journal/snap leftovers when `sudo` is available:
+
+```bash
+~/cleanup.sh --dry-run          # Preview actions and sizes without deleting anything
+~/cleanup.sh                    # Interactive standard cleanup
+~/cleanup.sh --all --dry-run    # Preview aggressive heavy-cache cleanup
+~/cleanup.sh --yes --no-sudo    # Non-interactive user-only cleanup
+```
+
+Compaction instructions for reclaiming `.vhdx` space on Windows are documented at the top of `scripts/cleanup.sh`.
 
 ## Local Machine Overrides
 

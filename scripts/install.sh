@@ -378,6 +378,7 @@ fi
 install_link "$DOTFILES/wget/.wgetrc" "$HOME/.wgetrc"
 install_link "$DOTFILES/ripgrep/.ripgreprc" "$HOME/.config/ripgrep/.ripgreprc"
 install_link "$DOTFILES/nvim/init.lua" "$HOME/.config/nvim/init.lua"
+install_link "$DOTFILES/scripts/cleanup.sh" "$HOME/cleanup.sh"
 
 install_link "$DOTFILES/bash/.bashrc" "$HOME/.bashrc"
 install_link "$DOTFILES/bash/.bash_profile" "$HOME/.bash_profile"

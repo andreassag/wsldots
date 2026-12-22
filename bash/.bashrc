@@ -117,3 +117,8 @@ fi
 if [[ -r "$HOME/.config/bash/.bashrc.local" ]]; then
     source "$HOME/.config/bash/.bashrc.local"
 fi
+
+# WSL2 / WSLg Mesa D3D12 hardware acceleration
+if [ -e /dev/dxg ] && [ -z "${GALLIUM_DRIVER:-}" ]; then
+  export GALLIUM_DRIVER=d3d12
+fi

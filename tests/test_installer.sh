@@ -36,7 +36,7 @@ assert_true() {
 
 # Test 1: Shell syntax on all scripts
 echo "--- Test Suite 1: Shell Syntax Checks ---"
-for f in "$REPO_DIR"/setup "$REPO_DIR"/scripts/install.sh "$REPO_DIR"/.profile "$REPO_DIR"/bash/.bash* "$REPO_DIR"/bash/.inputrc; do
+for f in "$REPO_DIR"/setup "$REPO_DIR"/scripts/install.sh "$REPO_DIR"/scripts/cleanup.sh "$REPO_DIR"/.profile "$REPO_DIR"/bash/.bash* "$REPO_DIR"/bash/.inputrc; do
     if [ -f "$f" ]; then
         assert_true "bash -n '$f'" "Syntax check (bash) for $(basename "$f")"
     fi
@@ -247,6 +247,103 @@ fi
 if command -v batcat >/dev/null 2>&1; then
     assert_true "[ -e '$MOCK_HOME/.local/bin/bat' ]" "Installer creates ~/.local/bin/bat for batcat"
 fi
+
+# Assert cleanup.sh symlink is created in HOME
+assert_true "[ -L '$MOCK_HOME/cleanup.sh' ]" "Installer creates ~/cleanup.sh symlink"
+assert_eq "$REPO_DIR/scripts/cleanup.sh" "$(readlink -- "$MOCK_HOME/cleanup.sh")" "~/cleanup.sh symlinks to repo scripts/cleanup.sh"
+assert_true "[ -x '$MOCK_HOME/cleanup.sh' ]" "~/cleanup.sh is executable"
+
+echo "--- Test Suite 9: Cleanup Script Functional Tests ---"
+assert_true "'$REPO_DIR/scripts/cleanup.sh' --help >/dev/null 2>&1" "cleanup.sh --help exits 0"
+assert_true "! '$REPO_DIR/scripts/cleanup.sh' --bogus-flag >/dev/null 2>&1" "cleanup.sh rejects unknown flags"
+assert_true "! '$REPO_DIR/scripts/cleanup.sh' --tmp-days abc >/dev/null 2>&1" "cleanup.sh rejects non-numeric --tmp-days"
+
+CLEAN_HOME="$TEST_TMP/clean_home"
+CLEAN_BIN="$TEST_TMP/clean_bin"
+mkdir -p "$CLEAN_BIN"
+for cmd in bash sh find rm du df awk grep sed basename dirname readlink id sort ps touch mkdir stat cat printf true false; do
+    cmd_path=$(command -v "$cmd" 2>/dev/null || true)
+    [ -n "$cmd_path" ] && ln -sf "$cmd_path" "$CLEAN_BIN/$cmd"
+done
+
+mkdir -p \
+    "$CLEAN_HOME/.cache/pip" \
+    "$CLEAN_HOME/.cache/matplotlib" \
+    "$CLEAN_HOME/.cache/thumbnails" \
+    "$CLEAN_HOME/.local/share/Trash/files" \
+    "$CLEAN_HOME/.cargo/registry/cache" \
+    "$CLEAN_HOME/.cargo/bin" \
+    "$CLEAN_HOME/.nextflow/tmp" \
+    "$CLEAN_HOME/.cache/huggingface/datasets/old_ds" \
+    "$CLEAN_HOME/.cache/huggingface/datasets/fresh_ds" \
+    "$CLEAN_HOME/.antigravity-server/bin/2.29.0" \
+    "$CLEAN_HOME/.antigravity-server/bin/2.39.0" \
+    "$CLEAN_HOME/.vscode-server/bin/oldcommit" \
+    "$CLEAN_HOME/.vscode-server/bin/newcommit" \
+    "$CLEAN_HOME/tmp/old_dir" \
+    "$CLEAN_HOME/tmp/fresh_dir" \
+    "$CLEAN_HOME/.ssh"
+
+touch "$CLEAN_HOME/.cache/pip/pkg.whl"
+touch "$CLEAN_HOME/.cache/matplotlib/fontlist.json"
+touch "$CLEAN_HOME/.cache/thumbnails/thumb.png"
+touch "$CLEAN_HOME/.local/share/Trash/files/trashed.txt"
+touch "$CLEAN_HOME/.cargo/registry/cache/foo.crate"
+touch "$CLEAN_HOME/.cargo/bin/mocktool"
+touch "$CLEAN_HOME/.nextflow/tmp/run.tmp"
+touch "$CLEAN_HOME/.ssh/id_ed25519"
+touch "$CLEAN_HOME/.bashrc"
+touch "$CLEAN_HOME/.bash_history"
+touch "$CLEAN_HOME/.cache/huggingface/datasets/old_ds/data.bin"
+touch "$CLEAN_HOME/.cache/huggingface/datasets/fresh_ds/data.bin"
+touch "$CLEAN_HOME/.antigravity-server/bin/2.29.0/server"
+touch "$CLEAN_HOME/.antigravity-server/bin/2.39.0/server"
+touch "$CLEAN_HOME/.vscode-server/bin/oldcommit/server"
+touch "$CLEAN_HOME/.vscode-server/bin/newcommit/server"
+touch "$CLEAN_HOME/tmp/old_dir/file.txt"
+touch "$CLEAN_HOME/tmp/fresh_dir/file.txt"
+
+# Backdate old entries (100 days old so both 30d atime and 90d mtime rules match)
+touch -d "100 days ago" \
+    "$CLEAN_HOME/.cache/huggingface/datasets/old_ds/data.bin" \
+    "$CLEAN_HOME/.cache/huggingface/datasets/old_ds" \
+    "$CLEAN_HOME/.antigravity-server/bin/2.29.0/server" \
+    "$CLEAN_HOME/.antigravity-server/bin/2.29.0" \
+    "$CLEAN_HOME/.vscode-server/bin/oldcommit/server" \
+    "$CLEAN_HOME/.vscode-server/bin/oldcommit" \
+    "$CLEAN_HOME/tmp/old_dir/file.txt" \
+    "$CLEAN_HOME/tmp/old_dir"
+
+# Dry-run must not delete anything
+CLEANUP_SKIP_SYSTEM_TMP=1 HOME="$CLEAN_HOME" PATH="$CLEAN_BIN" "$REPO_DIR/scripts/cleanup.sh" --dry-run --no-sudo --yes >/dev/null
+assert_true "[ -f '$CLEAN_HOME/.cache/pip/pkg.whl' ]" "dry-run preserves pip cache"
+assert_true "[ -d '$CLEAN_HOME/.antigravity-server/bin/2.29.0' ]" "dry-run preserves old antigravity server"
+
+# Standard live cleanup (no --all, no sudo)
+CLEANUP_SKIP_SYSTEM_TMP=1 HOME="$CLEAN_HOME" PATH="$CLEAN_BIN" "$REPO_DIR/scripts/cleanup.sh" --no-sudo --yes >/dev/null
+assert_true "[ ! -e '$CLEAN_HOME/.cache/pip/pkg.whl' ]" "standard cleanup removes pip cache"
+assert_true "[ ! -e '$CLEAN_HOME/.cache/matplotlib/fontlist.json' ]" "standard cleanup removes matplotlib cache"
+assert_true "[ ! -e '$CLEAN_HOME/.cache/thumbnails/thumb.png' ]" "standard cleanup removes thumbnails"
+assert_true "[ ! -e '$CLEAN_HOME/.local/share/Trash/files/trashed.txt' ]" "standard cleanup empties Trash"
+assert_true "[ ! -e '$CLEAN_HOME/.cargo/registry/cache/foo.crate' ]" "standard cleanup removes cargo registry cache"
+assert_true "[ ! -e '$CLEAN_HOME/.nextflow/tmp/run.tmp' ]" "standard cleanup removes nextflow tmp"
+assert_true "[ ! -e '$CLEAN_HOME/.cache/huggingface/datasets/old_ds' ]" "standard cleanup removes stale (>30d/90d) huggingface dataset"
+assert_true "[ -d '$CLEAN_HOME/.cache/huggingface/datasets/fresh_ds' ]" "standard cleanup keeps fresh huggingface dataset"
+assert_true "[ ! -e '$CLEAN_HOME/.antigravity-server/bin/2.29.0' ]" "standard cleanup removes old antigravity server version"
+assert_true "[ -d '$CLEAN_HOME/.antigravity-server/bin/2.39.0' ]" "standard cleanup keeps latest antigravity server version"
+assert_true "[ ! -e '$CLEAN_HOME/.vscode-server/bin/oldcommit' ]" "standard cleanup removes old vscode server version"
+assert_true "[ -d '$CLEAN_HOME/.vscode-server/bin/newcommit' ]" "standard cleanup keeps latest vscode server version"
+assert_true "[ ! -e '$CLEAN_HOME/tmp/old_dir' ]" "standard cleanup removes old ~/tmp entry"
+assert_true "[ -d '$CLEAN_HOME/tmp/fresh_dir' ]" "standard cleanup keeps fresh ~/tmp entry"
+assert_true "[ -f '$CLEAN_HOME/.ssh/id_ed25519' ]" "cleanup never touches ~/.ssh"
+assert_true "[ -f '$CLEAN_HOME/.bashrc' ]" "cleanup never touches ~/.bashrc"
+assert_true "[ -f '$CLEAN_HOME/.bash_history' ]" "cleanup never touches ~/.bash_history"
+assert_true "[ -f '$CLEAN_HOME/.cargo/bin/mocktool' ]" "cleanup never touches ~/.cargo/bin"
+
+# Aggressive --all cleanup removes even fresh heavy caches
+CLEANUP_SKIP_SYSTEM_TMP=1 HOME="$CLEAN_HOME" PATH="$CLEAN_BIN" "$REPO_DIR/scripts/cleanup.sh" --all --no-sudo --yes >/dev/null
+assert_true "[ ! -e '$CLEAN_HOME/.cache/huggingface/datasets/fresh_ds' ]" "--all cleanup removes fresh huggingface cache"
+assert_true "[ -f '$CLEAN_HOME/.ssh/id_ed25519' ]" "--all cleanup still protects ~/.ssh"
 
 echo "==============================="
 echo "Results: $PASSED passed, $FAILED failed"

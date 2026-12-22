@@ -15,5 +15,5 @@ jobs:
 
       - name: Run ShellCheck
         run: |
-          shellcheck setup scripts/install.sh
+          shellcheck setup scripts/install.sh scripts/cleanup.sh
           shellcheck --shell=bash .profile bash/.bashrc bash/.bash_profile bash/.bash_aliases bash/.bash_functions bash/.bash_exports
