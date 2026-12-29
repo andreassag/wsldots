@@ -29,3 +29,7 @@ fi
 if [ -n "$BASH_VERSION" ] && [ -f "$HOME/.bashrc" ]; then
     . "$HOME/.bashrc"
 fi
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/andre/.local/bin:$PATH"

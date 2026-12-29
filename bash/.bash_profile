@@ -5,3 +5,7 @@ elif [[ -f "$HOME/.bashrc" ]]; then
     source "$HOME/.bashrc"
 fi
 . "$HOME/.cargo/env"
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/andre/.local/bin:$PATH"

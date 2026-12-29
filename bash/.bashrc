@@ -122,3 +122,7 @@ fi
 if [ -e /dev/dxg ] && [ -z "${GALLIUM_DRIVER:-}" ]; then
   export GALLIUM_DRIVER=d3d12
 fi
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/andre/.local/bin:$PATH"
